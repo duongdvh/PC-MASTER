@@ -998,3 +998,769 @@ class ModernPowerApp(ctk.CTk):
                                 if name not in app_dict:
                                     app_dict[name] = {"pid": proc.info['pid'], "mem": mem_usage, "c_time": c_time}
                                 else:
+                                    app_dict[name]["mem"] += mem_usage
+                                    if c_time < app_dict[name]["c_time"]: app_dict[name]["c_time"] = c_time
+            except: pass
+
+        process_list = [(v["pid"], k, v["mem"], v["c_time"]) for k, v in app_dict.items()]
+        process_list.sort(key=lambda x: x[2], reverse=True)
+        
+        for idx, (pid, name, mem, c_time) in enumerate(process_list[:25]):
+            up_secs = current_time - c_time
+            hrs, rem = divmod(up_secs, 3600)
+            mins, secs = divmod(rem, 60)
+            frame = ctk.CTkFrame(self.scrollable_app_list)
+            frame.pack(fill="x", pady=4, padx=5)
+            
+            var = ctk.BooleanVar(value=False)
+            self.kill_check_vars[name] = var
+            chk = ctk.CTkCheckBox(frame, text="", variable=var, width=20)
+            chk.pack(side="left", padx=(10, 0), pady=10)
+            
+            status = ""
+            if name in self.scheduled_kills:
+                rem_kill = int(self.scheduled_kills[name] - current_time)
+                if rem_kill > 0:
+                    km, ks = divmod(rem_kill, 60)
+                    status = f" (Sẽ đóng sau {km:02d}:{ks:02d})"
+                
+            lbl = ctk.CTkLabel(frame, text=f"{name} ({mem:.1f} MB){status}  |  ⏱ {int(hrs):02d}:{int(mins):02d}:{int(secs):02d}", font=ctk.CTkFont(weight="bold"))
+            lbl.pack(side="left", padx=5, pady=10)
+            
+            self.app_list_data[name] = {'label': lbl, 'mem': mem, 'c_time': c_time}
+            
+            if name in self.scheduled_kills: ctk.CTkButton(frame, text="Hủy Lịch", width=60, height=28, fg_color="#ffcc00", hover_color="#e6b800", text_color="black", command=lambda n=name: self.cancel_scheduled_kill(n)).pack(side="right", padx=10, pady=8)
+            ctk.CTkButton(frame, text="Đóng Ngay", width=70, height=28, fg_color="#ff4d4d", hover_color="#e60000", command=lambda p=pid, n=name: self.kill_process(p, n)).pack(side="right", padx=10, pady=8)
+
+    def update_running_apps_ui(self):
+        current_time = time.time()
+        for name, data in self.app_list_data.items():
+            try:
+                up_secs = current_time - data['c_time']
+                hrs, rem = divmod(up_secs, 3600)
+                mins, secs = divmod(rem, 60)
+                status = ""
+                if name in self.scheduled_kills:
+                    rem_kill = int(self.scheduled_kills[name] - current_time)
+                    if rem_kill > 0:
+                        km, ks = divmod(rem_kill, 60)
+                        status = f" (Sẽ đóng sau {km:02d}:{ks:02d})"
+                new_text = f"{name} ({data['mem']:.1f} MB){status}  |  ⏱ {int(hrs):02d}:{int(mins):02d}:{int(secs):02d}"
+                data['label'].configure(text=new_text)
+            except: pass
+
+    def kill_process(self, pid, name):
+        self.terminate_processes_by_name(name)
+        self.after(500, self.load_running_apps)
+
+    def terminate_processes_by_name(self, app_name):
+        target = app_name.casefold()
+        terminated = 0
+        for proc in psutil.process_iter(["name"]):
+            try:
+                if (proc.info.get("name") or "").casefold() != target:
+                    continue
+                process = psutil.Process(proc.pid)
+                for child in process.children(recursive=True):
+                    try:
+                        child.kill()
+                    except (psutil.NoSuchProcess, psutil.AccessDenied):
+                        pass
+                process.kill()
+                terminated += 1
+            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+                pass
+        return terminated
+
+    # ==================== TRANG CHẶN ỨNG DỤNG ====================
+    def setup_block_frame(self):
+        ctk.CTkLabel(self.block_frame, text="🚫 Chặn Ứng Dụng Tức Thì", font=ctk.CTkFont(size=24, weight="bold")).pack(pady=(15, 10), anchor="w", padx=20)
+        
+        main_card = ctk.CTkFrame(self.block_frame, corner_radius=15, fg_color=("gray85", "#1e1e1e"))
+        main_card.pack(fill="x", padx=20, pady=10)
+
+        top_row = ctk.CTkFrame(main_card, fg_color="transparent")
+        top_row.pack(fill="x", pady=(15, 5), padx=20)
+        ctk.CTkButton(top_row, text="🔄 Tải Danh Sách", width=120, height=35, command=self.load_blockable_apps).pack(side="left")
+        self.entry_search_app = ctk.CTkEntry(top_row, placeholder_text="🔍 Gõ chữ cái đầu để tìm nhanh...", height=35)
+        self.entry_search_app.pack(side="left", fill="x", expand=True, padx=(10, 0))
+        self.entry_search_app.bind("<KeyRelease>", self.filter_apps_list)
+        
+        profile_row = ctk.CTkFrame(main_card, fg_color="transparent")
+        profile_row.pack(fill="x", pady=10, padx=20)
+        ctk.CTkLabel(profile_row, text="Cấu hình nhanh:", font=ctk.CTkFont(size=13, weight="bold")).pack(side="left")
+        self.combo_profiles = ctk.CTkOptionMenu(profile_row, width=150, height=30, values=["Chưa có Profile"])
+        self.combo_profiles.pack(side="left", padx=10)
+        ctk.CTkButton(profile_row, text="Áp Dụng", width=80, height=30, fg_color="#28a745", hover_color="#218838", command=self.apply_profile).pack(side="left", padx=5)
+        ctk.CTkButton(profile_row, text="Lưu Profile", width=100, height=30, fg_color="#17a2b8", command=self.save_profile).pack(side="left", padx=5)
+        ctk.CTkButton(profile_row, text="Xóa", width=60, height=30, fg_color="#dc3545", command=self.delete_profile).pack(side="left", padx=5)
+
+        self.app_checkbox_frame = ctk.CTkScrollableFrame(main_card, height=150, fg_color="#141414")
+        self.app_checkbox_frame.pack(fill="x", pady=10, padx=20)
+        
+        bot_row = ctk.CTkFrame(main_card, fg_color="transparent")
+        bot_row.pack(fill="x", pady=(5, 15), padx=20)
+        ctk.CTkLabel(bot_row, text="Khóa sau (Phút):", font=ctk.CTkFont(weight="bold")).pack(side="left")
+        self.entry_block_time = ctk.CTkEntry(bot_row, width=60, height=35, justify="center")
+        self.entry_block_time.pack(side="left", padx=10)
+        self.switch_hidden_block = ctk.CTkSwitch(bot_row, text="Chế độ Chặn Ẩn", progress_color="#fd7e14", font=ctk.CTkFont(weight="bold"))
+        self.switch_hidden_block.pack(side="left", padx=15)
+        ctk.CTkButton(bot_row, text="🔒 BẮT ĐẦU CHẶN", width=140, height=40, corner_radius=10, font=ctk.CTkFont(weight="bold"), fg_color="#ff4d4d", hover_color="#e60000", command=self.add_blocked_apps_batch).pack(side="right")
+        
+        list_card = ctk.CTkFrame(self.block_frame, corner_radius=15, fg_color=("gray85", "#1e1e1e"))
+        list_card.pack(fill="both", expand=True, padx=20, pady=10)
+        ctk.CTkLabel(list_card, text="Danh sách đang chặn (Chế độ hiện):", font=ctk.CTkFont(size=15, weight="bold")).pack(pady=(15, 10), anchor="w", padx=20)
+        self.scrollable_blocked_list = ctk.CTkScrollableFrame(list_card, fg_color="transparent")
+        self.scrollable_blocked_list.pack(pady=(0, 15), fill="both", expand=True, padx=15)
+
+    def load_blockable_apps(self):
+        apps = set()
+        for proc in psutil.process_iter(['name', 'exe']):
+            try:
+                name = proc.info['name']
+                exe = proc.info['exe']
+                if name and exe and "windows\\" not in exe.lower():
+                    if name.lower() not in ['explorer.exe']: apps.add(name)
+            except: pass
+        self.all_blockable_apps = sorted(list(apps))
+        for widget in self.app_check_widgets.values(): widget.destroy()
+        self.app_check_vars.clear()
+        self.app_check_widgets.clear()
+        for app in self.all_blockable_apps:
+            var = ctk.BooleanVar(value=False)
+            chk = ctk.CTkCheckBox(self.app_checkbox_frame, text=app, variable=var, font=ctk.CTkFont(size=14))
+            chk.pack(anchor="w", pady=4, padx=10)
+            self.app_check_vars[app] = var
+            self.app_check_widgets[app] = chk
+
+    def filter_apps_list(self, event):
+        query = self.entry_search_app.get().lower()
+        for app, chk in self.app_check_widgets.items():
+            if app.lower().startswith(query): chk.pack(anchor="w", pady=4, padx=10)
+            else: chk.pack_forget()
+
+    def update_profile_combo(self):
+        if self.focus_profiles:
+            self.combo_profiles.configure(values=list(self.focus_profiles.keys()))
+            self.combo_profiles.set(list(self.focus_profiles.keys())[0])
+        else:
+            self.combo_profiles.configure(values=["Chưa có Profile"])
+            self.combo_profiles.set("Chưa có Profile")
+
+    def save_profile(self):
+        apps_to_save = [app for app, var in self.app_check_vars.items() if var.get()]
+        if not apps_to_save: return messagebox.showwarning("Cảnh báo", "Bạn chưa tích chọn ứng dụng nào để lưu!")
+        dialog = ctk.CTkInputDialog(text="Nhập tên Profile mới (VD: Làm Việc Nghiêm Túc):", title="Lưu Profile")
+        profile_name = dialog.get_input()
+        if profile_name:
+            self.focus_profiles[profile_name] = apps_to_save
+            self.save_state()
+            self.update_profile_combo()
+            messagebox.showinfo("Thành công", f"Đã lưu Profile '{profile_name}' với {len(apps_to_save)} ứng dụng.")
+
+    def apply_profile(self):
+        profile_name = self.combo_profiles.get()
+        if profile_name in self.focus_profiles:
+            for var in self.app_check_vars.values(): var.set(False)
+            count = 0
+            for app in self.focus_profiles[profile_name]:
+                if app in self.app_check_vars:
+                    self.app_check_vars[app].set(True)
+                    count += 1
+            messagebox.showinfo("Đã Áp Dụng", f"Đã tích chọn tự động các ứng dụng của Profile '{profile_name}'.")
+
+    def delete_profile(self):
+        profile_name = self.combo_profiles.get()
+        if profile_name in self.focus_profiles:
+            if messagebox.askyesno("Xác nhận", f"Bạn có chắc chắn muốn xóa Profile '{profile_name}'?"):
+                del self.focus_profiles[profile_name]
+                self.save_state()
+                self.update_profile_combo()
+
+    def add_blocked_apps_batch(self):
+        apps_to_block = [app for app, var in self.app_check_vars.items() if var.get()]
+        if not apps_to_block: return messagebox.showwarning("Cảnh Báo", "Chưa chọn app!")
+        try:
+            minutes = float(self.entry_block_time.get())
+            if not math.isfinite(minutes) or minutes <= 0: raise ValueError
+        except: return messagebox.showerror("Lỗi", "Số phút lỗi.")
+        end_time = time.time() + (minutes * 60)
+        is_hidden = (self.switch_hidden_block.get() == 1)
+        for app in apps_to_block:
+            self.blocked_apps[app] = {"end_time": end_time, "hidden": is_hidden}
+            self.app_check_vars[app].set(False) 
+        self.save_state() 
+        self.filter_apps_list(None)
+
+    def unblock_app(self, app_name):
+        if app_name in self.blocked_apps:
+            del self.blocked_apps[app_name]
+            self.save_state()
+
+    def refresh_ui_loop(self):
+        current_time = time.time()
+        for app in list(self.blocked_apps.keys()):
+            if current_time >= self.blocked_apps[app]["end_time"]: del self.blocked_apps[app]
+        for app in list(self.block_ui_elements.keys()):
+            if app not in self.blocked_apps or self.blocked_apps[app]["hidden"]:
+                self.block_ui_elements[app]['frame'].destroy()
+                del self.block_ui_elements[app]
+        for app, data in self.blocked_apps.items():
+            if data["hidden"]: continue 
+            rem = int(data["end_time"] - current_time)
+            text = f"🚫 {app}  |  Còn: {rem//60:02d}:{rem%60:02d}"
+            if app in self.block_ui_elements: self.block_ui_elements[app]['label'].configure(text=text)
+            else:
+                f = ctk.CTkFrame(self.scrollable_blocked_list)
+                f.pack(fill="x", pady=4, padx=10)
+                l = ctk.CTkLabel(f, text=text, font=ctk.CTkFont(weight="bold"))
+                l.pack(side="left", padx=15, pady=10)
+                ctk.CTkButton(f, text="Mở khóa", width=60, height=28, fg_color="#28a745", command=lambda a=app: self.unblock_app(a)).pack(side="right", padx=15, pady=10)
+                self.block_ui_elements[app] = {'frame': f, 'label': l}
+                
+        if self.apps_frame.winfo_ismapped(): self.update_running_apps_ui()
+        self.after(1000, self.refresh_ui_loop)
+
+    # --- LÕI GIÁM SÁT NGẦM ---
+    def system_core_monitor_thread(self):
+        while True:
+            current_time = time.time()
+            running_apps = set()
+            try: current_user = psutil.Process().username()
+            except: current_user = None
+
+            for proc in psutil.process_iter(['name', 'username']):
+                try:
+                    name = proc.info['name']
+                    uname = proc.info['username']
+                    if name and (current_user is None or uname == current_user):
+                        name_lower = name.lower()
+                        running_apps.add(name_lower)
+                        
+                        if self.activity_logging_active and name_lower not in self.logged_apps_cache and name_lower not in ['explorer.exe', 'searchapp.exe', 'taskmgr.exe']:
+                            self.logged_apps_cache.add(name_lower)
+                            try:
+                                with open(LOG_FILE, "a", encoding="utf-8") as lf:
+                                    time_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                                    lf.write(f"[{time_str}] Đã mở: {name}\n")
+                            except: pass
+                except: pass
+                
+            self.logged_apps_cache.intersection_update(running_apps)
+
+            for app, data in list(self.blocked_apps.items()):
+                if current_time < data["end_time"] and app.lower() in running_apps:
+                    self.terminate_processes_by_name(app)
+
+            for app, end_time in list(self.scheduled_kills.items()):
+                if current_time >= end_time:
+                    self.terminate_processes_by_name(app)
+                    del self.scheduled_kills[app]
+                    self.post_to_ui(self.save_state)
+
+            if self.smart_shutdown_active and self.smart_shutdown_app:
+                if self.smart_shutdown_app.lower() not in running_apps:
+                    self.smart_shutdown_active = False
+                    self.smart_shutdown_app = ""
+                    self.post_to_ui(self.launch_smart_shutdown_task)
+
+            if self.auto_env.get("active"):
+                current_hm = time.strftime("%H:%M")
+                if current_hm == self.auto_env["time"]:
+                    if not self.auto_env_triggered:
+                        self.post_to_ui(self.apply_environment_now)
+                        self.auto_env_triggered = True
+                else:
+                    self.auto_env_triggered = False
+
+            if self.game_booster_active:
+                game_list = ['valorant.exe', 'league of legends.exe', 'cs2.exe', 'dota2.exe', 'gta5.exe', 'pubg.exe']
+                is_gaming = any(g in running_apps for g in game_list)
+                if is_gaming: self.optimize_ram(silent=True)
+                    
+            if self.usb_guard_active:
+                try:
+                    current_drives = {d.device for d in psutil.disk_partitions()}
+                    new_drives = current_drives - self.known_drives
+                    if new_drives:
+                        self.known_drives = current_drives
+                        ctypes.windll.user32.LockWorkStation()
+                        self.speak("Phát hiện thiết bị ngoại vi bất thường. Đã khóa hệ thống.")
+                except: pass
+
+            time.sleep(1.5)
+
+    # ==================== TRANG KHÔNG GIAN LÀM VIỆC ====================
+    def setup_workspace_frame(self):
+        ctk.CTkLabel(self.workspace_frame, text="🚀 Tự Động Hóa Không Gian", font=ctk.CTkFont(size=24, weight="bold")).pack(pady=(15, 10), anchor="w", padx=20)
+        
+        env_card = ctk.CTkFrame(self.workspace_frame, corner_radius=15, fg_color=("gray85", "gray15"))
+        env_card.pack(fill="x", padx=20, pady=10)
+        ctk.CTkLabel(env_card, text="🌙 Môi Trường Chăm Sóc Mắt & Giấc Ngủ", font=ctk.CTkFont(size=16, weight="bold")).pack(pady=(15, 5), anchor="w", padx=20)
+        
+        if not HAS_SBC or not HAS_PYCAW:
+            ctk.CTkLabel(env_card, text="⚠️ Thiếu thư viện điều khiển. Hãy cài screen-brightness-control và pycaw", text_color="#dc3545").pack(pady=5)
+            
+        row_slider1 = ctk.CTkFrame(env_card, fg_color="transparent")
+        row_slider1.pack(fill="x", pady=5, padx=20)
+        ctk.CTkLabel(row_slider1, text="Độ Sáng Màn Hình:", font=ctk.CTkFont(weight="bold")).pack(side="left", padx=10)
+        self.slider_env_bright = ctk.CTkSlider(row_slider1, from_=0, to=100, number_of_steps=100, command=self.on_brightness_change)
+        self.slider_env_bright.pack(side="left", fill="x", expand=True, padx=10)
+        self.slider_env_bright.set(self.auto_env.get("bright", 30))
+
+        row_slider2 = ctk.CTkFrame(env_card, fg_color="transparent")
+        row_slider2.pack(fill="x", pady=5, padx=20)
+        ctk.CTkLabel(row_slider2, text="Âm Lượng Tổng:   ", font=ctk.CTkFont(weight="bold")).pack(side="left", padx=10)
+        self.slider_env_vol = ctk.CTkSlider(row_slider2, from_=0, to=100, number_of_steps=100, command=self.on_volume_change)
+        self.slider_env_vol.pack(side="left", fill="x", expand=True, padx=10)
+        self.slider_env_vol.set(self.auto_env.get("vol", 30))
+
+        row_env_btn = ctk.CTkFrame(env_card, fg_color="transparent")
+        row_env_btn.pack(fill="x", pady=10, padx=20)
+        ctk.CTkButton(row_env_btn, text="⚙️ Mở Cài Đặt Ánh Sáng Đêm", fg_color="#fd7e14", hover_color="#e06b12", command=lambda: os.system("start ms-settings:nightlight")).pack(side="left", padx=10)
+
+        row_env_auto = ctk.CTkFrame(env_card, fg_color="transparent")
+        row_env_auto.pack(fill="x", pady=(5,15), padx=20)
+        self.chk_auto_env = ctk.CTkCheckBox(row_env_auto, text="Tự động thiết lập độ sáng & âm lượng trên vào lúc (HH:MM):", command=self.save_env_config, font=ctk.CTkFont(weight="bold"))
+        self.chk_auto_env.pack(side="left", padx=10)
+        if self.auto_env.get("active"): self.chk_auto_env.select()
+        self.entry_env_time = ctk.CTkEntry(row_env_auto, width=80, justify="center")
+        self.entry_env_time.pack(side="left", padx=5)
+        self.entry_env_time.insert(0, self.auto_env.get("time", "22:00"))
+        
+        launch_card = ctk.CTkFrame(self.workspace_frame, corner_radius=15, fg_color=("gray85", "gray15"))
+        launch_card.pack(fill="both", expand=True, padx=20, pady=(10, 20))
+        ctk.CTkLabel(launch_card, text="⚡ Khởi Chạy Hàng Loạt (App Launcher)", font=ctk.CTkFont(size=16, weight="bold")).pack(pady=(15, 5), anchor="w", padx=20)
+        
+        row_launch_btn = ctk.CTkFrame(launch_card, fg_color="transparent")
+        row_launch_btn.pack(fill="x", pady=10, padx=20)
+        ctk.CTkButton(row_launch_btn, text="➕ Thêm App/File", fg_color="#28a745", command=self.add_workspace_app).pack(side="left", padx=10)
+        ctk.CTkButton(row_launch_btn, text="🚀 MỞ TẤT CẢ", font=ctk.CTkFont(weight="bold"), fg_color="#dc3545", command=self.launch_workspace_apps).pack(side="left", padx=10)
+        ctk.CTkButton(row_launch_btn, text="🌐 Mở 2 Trình Duyệt Song Song", fg_color="#6f42c1", command=self.launch_split_browsers).pack(side="right", padx=10)
+
+        self.scrollable_workspace_list = ctk.CTkScrollableFrame(launch_card, fg_color="transparent")
+        self.scrollable_workspace_list.pack(fill="both", expand=True, padx=15, pady=(5, 15))
+        self.refresh_workspace_list_ui()
+
+    def on_brightness_change(self, value):
+        if HAS_SBC:
+            try:
+                sbc.set_brightness(int(value))
+                self.save_env_config()
+            except: pass
+
+    def on_volume_change(self, value):
+        if HAS_PYCAW:
+            try:
+                import comtypes
+                comtypes.CoInitialize() 
+                devices = AudioUtilities.GetSpeakers()
+                interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+                volume_ctrl = cast(interface, POINTER(IAudioEndpointVolume))
+                volume_ctrl.SetMasterVolumeLevelScalar(int(value) / 100.0, None)
+                self.save_env_config()
+            except: pass
+
+    def apply_environment_now(self):
+        vol = int(self.slider_env_vol.get())
+        bright = int(self.slider_env_bright.get())
+        if HAS_SBC:
+            try: sbc.set_brightness(bright)
+            except: pass
+        if HAS_PYCAW:
+            try:
+                import comtypes
+                comtypes.CoInitialize()
+                devices = AudioUtilities.GetSpeakers()
+                interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+                volume_ctrl = cast(interface, POINTER(IAudioEndpointVolume))
+                volume_ctrl.SetMasterVolumeLevelScalar(vol / 100.0, None)
+            except: pass
+
+    def save_env_config(self):
+        self.auto_env["active"] = self.chk_auto_env.get() == 1
+        self.auto_env["time"] = self.entry_env_time.get()
+        self.auto_env["vol"] = int(self.slider_env_vol.get())
+        self.auto_env["bright"] = int(self.slider_env_bright.get())
+        self.save_state()
+
+    def add_workspace_app(self):
+        filepath = filedialog.askopenfilename(title="Chọn phần mềm hoặc file", filetypes=[("All Files", "*.*"), ("Executables", "*.exe")])
+        if filepath:
+            if filepath not in self.workspace_apps:
+                self.workspace_apps.append(filepath)
+                self.save_state()
+                self.refresh_workspace_list_ui()
+
+    def remove_workspace_app(self, filepath):
+        if filepath in self.workspace_apps:
+            self.workspace_apps.remove(filepath)
+            self.save_state()
+            self.refresh_workspace_list_ui()
+
+    def refresh_workspace_list_ui(self):
+        for w in self.scrollable_workspace_list.winfo_children(): w.destroy()
+        for path in self.workspace_apps:
+            f = ctk.CTkFrame(self.scrollable_workspace_list)
+            f.pack(fill="x", pady=3)
+            name = os.path.basename(path)
+            ctk.CTkLabel(f, text=name, font=ctk.CTkFont(weight="bold")).pack(side="left", padx=10, pady=8)
+            ctk.CTkButton(f, text="Xóa", width=60, fg_color="#dc3545", command=lambda p=path: self.remove_workspace_app(p)).pack(side="right", padx=10, pady=8)
+
+    def launch_workspace_apps(self):
+        if not self.workspace_apps: return messagebox.showwarning("Trống", "Chưa có ứng dụng nào trong danh sách!")
+        for app in self.workspace_apps:
+            try: os.startfile(app)
+            except: pass
+
+    def launch_split_browsers(self):
+        try:
+            os.system('start chrome --new-window "https://google.com"')
+            time.sleep(0.5)
+            os.system('start chrome --new-window "https://youtube.com"')
+        except: messagebox.showerror("Lỗi", "Không tìm thấy Chrome. Hãy mở thủ công.")
+
+    # ==================== TRANG GIÁM SÁT ====================
+    def setup_monitor_frame(self):
+        ctk.CTkLabel(self.monitor_frame, text="📊 Giám Sát Hệ Thống Real-time", font=ctk.CTkFont(size=24, weight="bold")).pack(pady=(15, 10), anchor="w", padx=20)
+        
+        speed_card = ctk.CTkFrame(self.monitor_frame, corner_radius=15, fg_color=("gray85", "#1e1e1e"), border_width=1, border_color="#17a2b8")
+        speed_card.pack(fill="x", padx=20, pady=10)
+        row_speed = ctk.CTkFrame(speed_card, fg_color="transparent")
+        row_speed.pack(fill="x", padx=15, pady=15)
+        self.btn_speedtest = ctk.CTkButton(row_speed, text="🌐 Bắt Đầu Đo Tốc Độ Mạng Nhanh", height=40, font=ctk.CTkFont(weight="bold"), fg_color="#17a2b8", command=self.run_speedtest)
+        self.btn_speedtest.pack(side="left", padx=10)
+        self.lbl_speed_result = ctk.CTkLabel(row_speed, text="Đợi lệnh kiểm tra...", font=ctk.CTkFont(size=14, weight="bold"), text_color="gray")
+        self.lbl_speed_result.pack(side="left", padx=15)
+
+        hw_card = ctk.CTkFrame(self.monitor_frame, corner_radius=15, fg_color=("gray85", "#1e1e1e"))
+        hw_card.pack(fill="x", padx=20, pady=10)
+        self.lbl_cpu = ctk.CTkLabel(hw_card, text="CPU Usage: 0%", font=ctk.CTkFont(size=16, weight="bold"))
+        self.lbl_cpu.pack(pady=(15, 5))
+        self.bar_cpu = ctk.CTkProgressBar(hw_card, width=500, height=12, progress_color="#ffcc00")
+        self.bar_cpu.pack(pady=(0, 15))
+        
+        self.lbl_ram = ctk.CTkLabel(hw_card, text="RAM Usage: 0%", font=ctk.CTkFont(size=16, weight="bold"))
+        self.lbl_ram.pack(pady=(5, 5))
+        self.bar_ram = ctk.CTkProgressBar(hw_card, width=500, height=12, progress_color="#00d2ff")
+        self.bar_ram.pack(pady=(0, 15))
+        
+        self.lbl_bat = ctk.CTkLabel(hw_card, text="Pin Laptop: Đang tính toán...", font=ctk.CTkFont(size=16, weight="bold"))
+        self.lbl_bat.pack(pady=(5, 5))
+        self.bar_bat = ctk.CTkProgressBar(hw_card, width=500, height=12, progress_color="#28a745")
+        self.bar_bat.pack(pady=(0, 20))
+
+        net_card = ctk.CTkFrame(self.monitor_frame, corner_radius=15, fg_color=("gray85", "#1e1e1e"))
+        net_card.pack(fill="x", padx=20, pady=10)
+        row_net = ctk.CTkFrame(net_card, fg_color="transparent")
+        row_net.pack(fill="x", pady=15, padx=15)
+        
+        f_left = ctk.CTkFrame(row_net, fg_color="transparent")
+        f_left.pack(side="left", expand=True)
+        ctk.CTkLabel(f_left, text="Băng Thông Mạng Real-time", text_color="gray", font=ctk.CTkFont(size=13, weight="bold")).pack(pady=(0,5))
+        self.lbl_net = ctk.CTkLabel(f_left, text="↓ 0.0 MB/s   |   ↑ 0.0 MB/s", font=ctk.CTkFont(size=20, weight="bold"), text_color="#28a745")
+        self.lbl_net.pack()
+
+        f_right = ctk.CTkFrame(row_net, fg_color="transparent")
+        f_right.pack(side="right", expand=True)
+        ctk.CTkLabel(f_right, text="Tốc Độ Đọc/Ghi Ổ Cứng", text_color="gray", font=ctk.CTkFont(size=13, weight="bold")).pack(pady=(0,5))
+        self.lbl_disk_io = ctk.CTkLabel(f_right, text="📖 0.0 MB/s   |   📝 0.0 MB/s", font=ctk.CTkFont(size=20, weight="bold"), text_color="#00d2ff")
+        self.lbl_disk_io.pack()
+        
+        self.lbl_proc = ctk.CTkLabel(net_card, text="Số Tiến trình (Processes): Đang tải...", text_color="gray", font=ctk.CTkFont(size=13, weight="bold"))
+        self.lbl_proc.pack(pady=(0, 15))
+
+    def run_speedtest(self):
+        self.btn_speedtest.configure(state="disabled", text="⏳ Đang đo... (Mất ~10s)")
+        self.lbl_speed_result.configure(text="Đang kết nối server thử nghiệm...", text_color="#ffcc00")
+        
+        def test_thread():
+            try:
+                test_url = "http://speedtest.ftp.otenet.gr/files/test10Mb.db"
+                start_time = time.time()
+                with urllib.request.urlopen(test_url, timeout=15) as request:
+                    downloaded_bytes = 0
+                    while True:
+                        chunk = request.read(256 * 1024)
+                        if not chunk:
+                            break
+                        downloaded_bytes += len(chunk)
+                end_time = time.time()
+                
+                duration = end_time - start_time
+                if duration == 0: duration = 0.01
+                
+                mbps = (downloaded_bytes * 8) / duration / 1_000_000
+                
+                res = f"Tải xuống ước tính: {mbps:.2f} Mbps (Đo nhanh)"
+                self.post_to_ui(lambda result=res: self.lbl_speed_result.configure(text=result, text_color="#28a745"))
+            except Exception as e:
+                self.post_to_ui(lambda: self.lbl_speed_result.configure(text="Lỗi kết nối hoặc mạng quá chậm", text_color="#ff4d4d"))
+            finally:
+                self.post_to_ui(lambda: self.btn_speedtest.configure(state="normal", text="🌐 Bắt Đầu Đo Lại Mạng"))
+                
+        threading.Thread(target=test_thread, daemon=True).start()
+
+    # ==================== TRANG CÔNG CỤ & CÀI ĐẶT ====================
+    def setup_system_frame(self):
+        ctk.CTkLabel(self.system_frame, text="🛠️ Công Cụ Tối Ưu & Cài Đặt", font=ctk.CTkFont(size=24, weight="bold")).pack(pady=(15, 10), anchor="w", padx=20)
+        
+        info_card = ctk.CTkFrame(self.system_frame, corner_radius=15, fg_color=("gray85", "#1e1e1e"))
+        info_card.pack(fill="x", padx=20, pady=10)
+        sys_info = f"💻 HĐH: {platform.system()} {platform.release()}  |  🧠 CPU: {platform.processor()}"
+        ctk.CTkLabel(info_card, text=sys_info, justify="left", font=ctk.CTkFont(size=14, weight="bold"), text_color="#00d2ff").pack(padx=20, pady=15, anchor="w")
+        
+        other_card = ctk.CTkFrame(self.system_frame, corner_radius=15, fg_color=("gray85", "#1e1e1e"))
+        other_card.pack(fill="x", padx=20, pady=10)
+        ctk.CTkLabel(other_card, text="Tính Năng Thông Minh & Bảo Mật", font=ctk.CTkFont(size=16, weight="bold")).pack(pady=(15, 5), anchor="w", padx=20)
+        
+        row_sw = ctk.CTkFrame(other_card, fg_color="transparent")
+        row_sw.pack(fill="x", padx=15, pady=5)
+        self.switch_topmost = ctk.CTkSwitch(row_sw, text="📌 Ghim ứng dụng luôn nổi", command=self.toggle_topmost, progress_color="#28a745", font=ctk.CTkFont(weight="bold"))
+        self.switch_topmost.pack(side="left", padx=10, pady=5)
+        self.switch_autostart = ctk.CTkSwitch(row_sw, text="💻 Khởi động cùng Windows", command=self.toggle_autostart, progress_color="#28a745", font=ctk.CTkFont(weight="bold"))
+        self.switch_autostart.pack(side="left", padx=20, pady=5)
+        ctk.CTkButton(row_sw, text="🔒 Khóa Máy Tức Thì (Win+L)", height=35, font=ctk.CTkFont(weight="bold"), fg_color="#ff4d4d", hover_color="#cc0000", command=lambda: ctypes.windll.user32.LockWorkStation()).pack(side="right", padx=10)
+
+        util_card = ctk.CTkFrame(self.system_frame, corner_radius=15, fg_color=("gray85", "#1e1e1e"))
+        util_card.pack(fill="x", padx=20, pady=10)
+        ctk.CTkLabel(util_card, text="Tiện Ích Nhanh & Chế Độ Năng Lượng", font=ctk.CTkFont(size=16, weight="bold")).pack(pady=(15, 5), anchor="w", padx=20)
+        
+        btn_box = ctk.CTkFrame(util_card, fg_color="transparent")
+        btn_box.pack(pady=(5, 10), fill="x", padx=15)
+        ctk.CTkButton(btn_box, text="🚀 Tối Ưu RAM", height=35, font=ctk.CTkFont(weight="bold"), fg_color="#28a745", command=lambda: threading.Thread(target=self.optimize_ram, args=(False,), daemon=True).start()).pack(side="left", padx=5)
+        ctk.CTkButton(btn_box, text="🗑 Xóa Rác", height=35, font=ctk.CTkFont(weight="bold"), fg_color="#dc3545", command=self.clean_temp_files_ui).pack(side="left", padx=5)
+        ctk.CTkButton(btn_box, text="🌐 Xóa Cache DNS", height=35, font=ctk.CTkFont(weight="bold"), fg_color="#fd7e14", command=self.flush_dns).pack(side="left", padx=5)
+        ctk.CTkButton(btn_box, text="📡 Khôi Phục Mạng", height=35, font=ctk.CTkFont(weight="bold"), fg_color="#17a2b8", command=self.renew_ip).pack(side="left", padx=5)
+        ctk.CTkButton(btn_box, text="🔑 Đổi Pass", height=35, font=ctk.CTkFont(weight="bold"), fg_color="#6f42c1", command=self.prompt_old_password).pack(side="left", padx=5)
+
+        power_box = ctk.CTkFrame(util_card, fg_color="transparent")
+        power_box.pack(pady=(0, 15), fill="x", padx=15)
+        ctk.CTkLabel(power_box, text="Chế độ PIN:", font=ctk.CTkFont(weight="bold")).pack(side="left", padx=5)
+        ctk.CTkButton(power_box, text="⚡ Hiệu Năng Cao", height=30, fg_color="#333333", hover_color="#ffcc00", command=lambda: os.system("powercfg /setactive 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c")).pack(side="left", padx=5)
+        ctk.CTkButton(power_box, text="⚖️ Cân Bằng", height=30, fg_color="#333333", hover_color="#00d2ff", command=lambda: os.system("powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e")).pack(side="left", padx=5)
+        ctk.CTkButton(power_box, text="🔋 Tiết Kiệm Pin", height=30, fg_color="#333333", hover_color="#28a745", command=lambda: os.system("powercfg /setactive a1841308-3541-4fab-bc81-f71556f20b4a")).pack(side="left", padx=5)
+
+        startup_card = ctk.CTkFrame(self.system_frame, corner_radius=15, fg_color=("gray85", "#1e1e1e"))
+        startup_card.pack(fill="both", expand=True, padx=20, pady=10)
+        head_startup = ctk.CTkFrame(startup_card, fg_color="transparent")
+        head_startup.pack(fill="x", pady=(15, 5))
+        ctk.CTkLabel(head_startup, text="Quản Lý Ứng Dụng Khởi Động", font=ctk.CTkFont(size=16, weight="bold")).pack(side="left", padx=20)
+        ctk.CTkButton(head_startup, text="🔄 Tải Lại", width=80, height=30, command=self.load_startup_apps).pack(side="right", padx=20)
+        self.scrollable_startup_list = ctk.CTkScrollableFrame(startup_card, fg_color="transparent")
+        self.scrollable_startup_list.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+
+    # ==================== TRANG CHẨN ĐOÁN & BẢO TRÌ ====================
+    def setup_maintenance_frame(self):
+        ctk.CTkLabel(self.maintenance_frame, text="🛡️ Chẩn Đoán & Bảo Trì Hệ Thống", font=ctk.CTkFont(size=24, weight="bold")).pack(pady=(15, 10), anchor="w", padx=20)
+
+        admin_card = ctk.CTkFrame(self.maintenance_frame, corner_radius=15, fg_color=("gray85", "gray15"))
+        admin_card.pack(fill="x", padx=20, pady=10)
+        
+        is_adm = self.is_admin()
+        status_text = "✅ Đã cấp quyền Administrator (Sẵn sàng quét sâu)" if is_adm else "❌ Chưa có quyền Administrator (Nhiều chức năng bị giới hạn)"
+        status_color = "#28a745" if is_adm else "#dc3545"
+        
+        ctk.CTkLabel(admin_card, text=status_text, text_color=status_color, font=ctk.CTkFont(size=15, weight="bold")).pack(side="left", padx=20, pady=20)
+        if not is_adm:
+            ctk.CTkButton(admin_card, text="🔑 Cấp Quyền Admin Ngay", font=ctk.CTkFont(weight="bold"), fg_color="#ffc107", text_color="black", hover_color="#e0a800", command=self.restart_as_admin).pack(side="right", padx=20, pady=20)
+
+        disk_card = ctk.CTkFrame(self.maintenance_frame, corner_radius=15, fg_color=("gray85", "gray15"))
+        disk_card.pack(fill="x", padx=20, pady=10)
+        ctk.CTkLabel(disk_card, text="💾 Dọn Dẹp Ổ Đĩa (Giải phóng dung lượng)", font=ctk.CTkFont(size=16, weight="bold")).pack(pady=(15,5), anchor="w", padx=20)
+        disk_btn_frame = ctk.CTkFrame(disk_card, fg_color="transparent")
+        disk_btn_frame.pack(pady=(5, 15), fill="x", padx=15)
+        ctk.CTkButton(disk_btn_frame, text="Dọn Rác Ổ C:", height=35, fg_color="#17a2b8", command=lambda: os.system("start cleanmgr /d C:")).pack(side="left", padx=10)
+        ctk.CTkButton(disk_btn_frame, text="Dọn Rác Ổ D:", height=35, fg_color="#17a2b8", command=lambda: os.system("start cleanmgr /d D:")).pack(side="left", padx=10)
+
+        virus_card = ctk.CTkFrame(self.maintenance_frame, corner_radius=15, fg_color=("gray85", "gray15"))
+        virus_card.pack(fill="x", padx=20, pady=10)
+        ctk.CTkLabel(virus_card, text="🦠 Quét Phần Mềm Độc Hại (Windows MRT)", font=ctk.CTkFont(size=16, weight="bold")).pack(pady=(15,5), anchor="w", padx=20)
+        virus_btn_frame = ctk.CTkFrame(virus_card, fg_color="transparent")
+        virus_btn_frame.pack(pady=(5, 15), fill="x", padx=15)
+        ctk.CTkButton(virus_btn_frame, text="Quét Nhanh / Mở MRT", height=35, fg_color="#28a745", command=lambda: os.system("start mrt")).pack(side="left", padx=10)
+        ctk.CTkButton(virus_btn_frame, text="Quét Toàn Bộ Ổ Cứng (Chạy Ẩn)", height=35, fg_color="#dc3545", command=lambda: os.system("start mrt /f")).pack(side="left", padx=10)
+
+        sys_card = ctk.CTkFrame(self.maintenance_frame, corner_radius=15, fg_color=("gray85", "gray15"))
+        sys_card.pack(fill="x", padx=20, pady=10)
+        ctk.CTkLabel(sys_card, text="🛠️ Sửa Lỗi Cấp Thấp & Cập Nhật", font=ctk.CTkFont(size=16, weight="bold")).pack(pady=(15,5), anchor="w", padx=20)
+        sys_btn_frame = ctk.CTkFrame(sys_card, fg_color="transparent")
+        sys_btn_frame.pack(pady=5, fill="x", padx=15)
+        ctk.CTkButton(sys_btn_frame, text="Kiểm tra RAM (mdsched)", height=35, fg_color="#fd7e14", hover_color="#e06b12", command=lambda: os.system("start mdsched.exe")).pack(side="left", padx=10)
+        ctk.CTkButton(sys_btn_frame, text="Sửa file Windows hỏng (SFC)", height=35, command=lambda: os.system("start cmd /k sfc /scannow")).pack(side="left", padx=10)
+        
+        up_btn_frame = ctk.CTkFrame(sys_card, fg_color="transparent")
+        up_btn_frame.pack(pady=(5, 15), fill="x", padx=15)
+        ctk.CTkButton(up_btn_frame, text="Cập Nhật Toàn Bộ Phần Mềm Trong Hệ Thống (Winget)", height=35, fg_color="#6f42c1", hover_color="#59339d", command=lambda: os.system("start cmd /k winget upgrade --all")).pack(side="left", padx=10)
+
+    def clean_temp_files(self, silent=False):
+        try:
+            temp_dir = tempfile.gettempdir()
+            freed_count = 0
+            for item in os.listdir(temp_dir):
+                path = os.path.join(temp_dir, item)
+                try:
+                    if os.path.isfile(path): 
+                        os.unlink(path)
+                        freed_count += 1
+                    elif os.path.isdir(path): 
+                        shutil.rmtree(path)
+                        freed_count += 1
+                except: pass
+            if not silent:
+                self.post_to_ui(lambda count=freed_count: messagebox.showinfo("Thành công", f"Đã dọn dẹp {count} tệp/thư mục trong Temp."))
+        except Exception as e:
+            if not silent:
+                self.post_to_ui(lambda error=str(e): messagebox.showerror("Lỗi", f"Không thể truy cập thư mục Temp: {error}"))
+
+    def clean_temp_files_ui(self):
+        threading.Thread(target=self.clean_temp_files, kwargs={"silent": False}, daemon=True).start()
+
+    def renew_ip(self):
+        os.system("ipconfig /renew")
+        messagebox.showinfo("Thành công", "Đã gửi lệnh khôi phục kết nối mạng (Renew IP)!")
+
+    def load_startup_apps(self):
+        for widget in self.scrollable_startup_list.winfo_children(): widget.destroy()
+        key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
+        try:
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_READ)
+            idx = 0
+            while True:
+                try:
+                    name, value, _ = winreg.EnumValue(key, idx)
+                    frame = ctk.CTkFrame(self.scrollable_startup_list)
+                    frame.pack(fill="x", pady=4, padx=5)
+                    ctk.CTkLabel(frame, text=name, font=ctk.CTkFont(weight="bold")).pack(side="left", padx=15, pady=10)
+                    
+                    if name != "PCMasterHub": ctk.CTkButton(frame, text="Xóa Khỏi Startup", width=110, height=30, fg_color="#ff4d4d", hover_color="#cc0000", command=lambda n=name: self.remove_startup_app(n)).pack(side="right", padx=15, pady=10)
+                    else: ctk.CTkLabel(frame, text="(Hệ thống PC Master)", text_color="gray").pack(side="right", padx=15)
+                    idx += 1
+                except OSError: break
+            winreg.CloseKey(key)
+        except Exception: pass
+
+    def remove_startup_app(self, name):
+        key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
+        if messagebox.askyesno("Xác nhận", f"Bạn có chắc chắn muốn ngăn '{name}' tự động khởi động cùng Windows?"):
+            try:
+                key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_ALL_ACCESS)
+                winreg.DeleteValue(key, name)
+                winreg.CloseKey(key)
+                self.load_startup_apps()
+                messagebox.showinfo("Thành công", f"Đã loại bỏ '{name}' khỏi quá trình khởi động!")
+            except Exception as e: messagebox.showerror("Lỗi", f"Không thể xóa: {e}")
+
+    def optimize_ram(self, silent=False):
+        freed = 0
+        for proc in psutil.process_iter(['pid', 'name']):
+            try:
+                if proc.info['pid'] == os.getpid(): continue
+                handle = ctypes.windll.kernel32.OpenProcess(0x01F0FFF, False, proc.info['pid'])
+                if handle:
+                    ctypes.windll.psapi.EmptyWorkingSet(handle)
+                    ctypes.windll.kernel32.CloseHandle(handle)
+                    freed += 1
+            except: pass
+        if not silent:
+            self.post_to_ui(lambda count=freed: messagebox.showinfo("Hoàn tất", f"Đã gửi yêu cầu tối ưu RAM cho {count} tiến trình."))
+
+    def flush_dns(self):
+        os.system("ipconfig /flushdns")
+        messagebox.showinfo("Thành công", "Đã xóa bộ nhớ cache DNS mạng!")
+
+    def update_hardware_monitor(self):
+        cpu = psutil.cpu_percent()
+        ram = psutil.virtual_memory()
+        
+        if hasattr(self, 'lbl_cpu'):
+            self.lbl_cpu.configure(text=f"CPU Usage: {cpu}%")
+        if hasattr(self, 'bar_cpu'):
+            self.bar_cpu.set(cpu / 100)
+            
+        if hasattr(self, 'lbl_ram'):
+            self.lbl_ram.configure(text=f"RAM Usage: {ram.percent}% ({ram.used / (1024**3):.1f}GB / {ram.total / (1024**3):.1f}GB)")
+        if hasattr(self, 'bar_ram'):
+            self.bar_ram.set(ram.percent / 100)
+        
+        if hasattr(psutil, 'sensors_battery'):
+            bat = psutil.sensors_battery()
+            if bat:
+                plugged = "🔌 Đang cắm sạc" if bat.power_plugged else "🔋 Đang dùng pin"
+                if hasattr(self, 'lbl_bat'):
+                    self.lbl_bat.configure(text=f"Pin Laptop: {bat.percent}% ({plugged})", text_color="#ffffff")
+                if hasattr(self, 'bar_bat'):
+                    self.bar_bat.set(bat.percent / 100)
+                    
+                if bat.percent < 20 and not bat.power_plugged:
+                    self.bar_bat.configure(progress_color="#dc3545")
+                    self.lbl_bat.configure(text_color="#dc3545")
+                else: 
+                    self.bar_bat.configure(progress_color="#28a745")
+                
+                if bat.percent <= 15 and not bat.power_plugged and not getattr(self, 'has_warned_battery', False):
+                    self.has_warned_battery = True
+                    os.system("shutdown /h") 
+            else:
+                if hasattr(self, 'lbl_bat'):
+                    self.lbl_bat.configure(text="Pin Laptop: Máy bàn (Không có pin)")
+                if hasattr(self, 'bar_bat'):
+                    self.bar_bat.set(1)
+
+        current_net_io = psutil.net_io_counters()
+        dl_speed = (current_net_io.bytes_recv - getattr(self, 'last_net_io', current_net_io).bytes_recv) / 1024 / 1024
+        up_speed = (current_net_io.bytes_sent - getattr(self, 'last_net_io', current_net_io).bytes_sent) / 1024 / 1024
+        self.last_net_io = current_net_io
+        if hasattr(self, 'lbl_net'):
+            self.lbl_net.configure(text=f"↓ {dl_speed:.1f} MB/s   |   ↑ {up_speed:.1f} MB/s")
+
+        try:
+            current_disk_io = psutil.disk_io_counters()
+            read_speed = (current_disk_io.read_bytes - getattr(self, 'last_disk_io', current_disk_io).read_bytes) / 1024 / 1024
+            write_speed = (current_disk_io.write_bytes - getattr(self, 'last_disk_io', current_disk_io).write_bytes) / 1024 / 1024
+            self.last_disk_io = current_disk_io
+            if hasattr(self, 'lbl_disk_io'):
+                self.lbl_disk_io.configure(text=f"📖 {read_speed:.1f} MB/s   |   📝 {write_speed:.1f} MB/s")
+        except: pass
+        
+        try:
+            proc_count = len(psutil.pids())
+            if hasattr(self, 'lbl_proc'):
+                self.lbl_proc.configure(text=f"Số Tiến trình (Processes): {proc_count}")
+        except: pass
+
+        self.after(1000, self.update_hardware_monitor)
+
+    def select_frame(self, frame_name):
+        self.timer_frame.grid_forget()
+        self.apps_frame.grid_forget()
+        self.block_frame.grid_forget()
+        self.workspace_frame.grid_forget()
+        self.vip_frame.grid_forget()
+        self.monitor_frame.grid_forget()
+        self.system_frame.grid_forget()
+        self.maintenance_frame.grid_forget()
+        
+        if frame_name == "timer": self.timer_frame.grid(row=0, column=1, sticky="nsew")
+        elif frame_name == "apps":
+            self.apps_frame.grid(row=0, column=1, sticky="nsew")
+            self.load_running_apps()
+        elif frame_name == "block": self.block_frame.grid(row=0, column=1, sticky="nsew")
+        elif frame_name == "workspace": self.workspace_frame.grid(row=0, column=1, sticky="nsew")
+        elif frame_name == "vip": self.vip_frame.grid(row=0, column=1, sticky="nsew")
+        elif frame_name == "monitor": self.monitor_frame.grid(row=0, column=1, sticky="nsew")
+        elif frame_name == "system": 
+            self.system_frame.grid(row=0, column=1, sticky="nsew")
+            self.load_startup_apps() 
+        elif frame_name == "maintenance": self.maintenance_frame.grid(row=0, column=1, sticky="nsew")
+
+    def toggle_topmost(self): 
+        val = self.switch_topmost.get()
+        is_top = (str(val) == "1" or val is True or val == 1)
+        self.attributes("-topmost", is_top)
+
+    def change_appearance_mode(self, new_appearance_mode: str): ctk.set_appearance_mode(new_appearance_mode)
+
+if __name__ == "__main__":
+    app = ModernPowerApp()
+    app.mainloop()
