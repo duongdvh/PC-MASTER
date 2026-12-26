@@ -1,0 +1,24 @@
+# Python bytecode and environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Local configuration and logs
+.env
+*.log
+pcmaster_data.json
+pcmaster_data.json.tmp
+pcmaster_activity.log
+
+# Build output
+build/
+dist/
+*.exe
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
