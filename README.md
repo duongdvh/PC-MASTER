@@ -52,14 +52,16 @@ py .\Duong.py
 
 ## Tạo bản phát hành mới
 
-Kho mã có quy trình GitHub Actions để đóng gói tệp EXE và phát hành kèm mã SHA-256:
+Mỗi commit mới lên nhánh `main` sẽ tự chạy GitHub Actions để tạo bản Windows, mã kiểm tra SHA-256 và một GitHub Release để người dùng tải. Nhãn bản tự động có dạng `v0.1.x`.
+
+Bạn cũng có thể tạo bản phát hành có số phiên bản riêng:
 
 1. Mở tab **Actions** của repo.
 2. Chọn **Build Windows EXE**, rồi chọn **Run workflow**.
-3. Chọn nhánh `main`. Nhập nhãn phiên bản như `v1.0.0` vào ô nhãn phát hành rồi chạy workflow.
-4. Khi workflow hoàn tất, bản EXE sẽ xuất hiện trong **Releases** để mọi người tải.
+3. Chọn nhánh `main`, nhập nhãn phiên bản mới như `v1.0.0`, rồi chạy workflow.
+4. Khi workflow hoàn tất, bản EXE sẽ nằm trong **Releases**.
 
-Để phát hành phiên bản sau, dùng nhãn mới, ví dụ `v1.0.1`. Người dùng cần tải bản mới từ Releases; ứng dụng hiện chưa tự cập nhật.
+Người dùng cần tải bản mới từ Releases; ứng dụng hiện chưa tự cập nhật.
 
 ## Dữ liệu và lưu ý
 
