@@ -995,6 +995,6 @@ class ModernPowerApp(ctk.CTk):
                             mem_usage = proc.info['memory_info'].rss / (1024 * 1024)
                             if mem_usage > 20: 
                                 c_time = proc.info['create_time']
-                                if name not in app_dict: app_dict[name] = {"pid": proc.info['pid'], "mem": mem_usage, "c_time": c_time}
+                                if name not in app_dict:
+                                    app_dict[name] = {"pid": proc.info['pid'], "mem": mem_usage, "c_time": c_time}
                                 else:
-                                    app_dict[name]["mem"] += mem_usage
