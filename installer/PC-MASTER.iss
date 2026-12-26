@@ -23,7 +23,7 @@ Compression=lzma2
 SolidCompression=yes
 
 [Languages]
-Name: "vietnamese"; MessagesFile: "compiler:Languages\Vietnamese.isl"
+Name: "vietnamese"; MessagesFile: "Vietnamese.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Tạo biểu tượng PC MASTER trên màn hình nền"; GroupDescription: "Lối tắt:"; Flags: unchecked
