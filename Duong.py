@@ -95,7 +95,7 @@ class ModernPowerApp(ctk.CTk):
                 self.configure(fg_color="transparent")
             except: pass
 
-        self.protocol("WM_DELETE_WINDOW", self.hide_window)
+        self.protocol("WM_DELETE_WINDOW", self.on_close_requested)
         
         self.is_cancelled = False
         self.last_net_io = psutil.net_io_counters()
@@ -136,52 +136,58 @@ class ModernPowerApp(ctk.CTk):
         self.grid_rowconfigure(0, weight=1)
         self.grid_columnconfigure(1, weight=1)
 
-        self.sidebar_frame = ctk.CTkFrame(self, width=240, corner_radius=0, fg_color="#141414")
+        self.sidebar_frame = ctk.CTkFrame(self, width=245, corner_radius=0, fg_color="#141414")
         self.sidebar_frame.grid(row=0, column=0, sticky="nsew")
-        self.sidebar_frame.grid_rowconfigure(9, weight=1)
+        self.sidebar_frame.grid_rowconfigure(1, weight=1)
+        self.sidebar_frame.grid_columnconfigure(0, weight=1)
 
-        self.logo_label = ctk.CTkLabel(self.sidebar_frame, text="💎 PC MASTER", font=ctk.CTkFont(size=26, weight="bold"), text_color="#00e5ff")
-        self.logo_label.grid(row=0, column=0, padx=15, pady=(30, 25))
+        self.logo_label = ctk.CTkLabel(self.sidebar_frame, text="💎 PC MASTER", font=ctk.CTkFont(size=24, weight="bold"), text_color="#00d2ff")
+        self.logo_label.grid(row=0, column=0, padx=16, pady=(18, 8), sticky="w")
 
-        btn_kwargs = {"height": 45, "corner_radius": 12, "anchor": "w", "font": ctk.CTkFont(size=14, weight="bold"), "hover_color": "#2c2c2c"}
-        
-        self.btn_tab_timer = ctk.CTkButton(self.sidebar_frame, text="⏱️  Hẹn Giờ Hệ Thống", fg_color="transparent", command=lambda: self.select_frame("timer"), **btn_kwargs)
-        self.btn_tab_timer.grid(row=1, column=0, padx=15, pady=5, sticky="ew")
+        self.sidebar_nav = ctk.CTkScrollableFrame(self.sidebar_frame, fg_color="transparent", corner_radius=0)
+        self.sidebar_nav.grid(row=1, column=0, sticky="nsew", padx=(0, 2), pady=(0, 6))
+        btn_kwargs = {"height": 38, "corner_radius": 9, "anchor": "w", "font": ctk.CTkFont(size=13, weight="bold"), "hover_color": "#2c2c2c"}
 
-        self.btn_tab_apps = ctk.CTkButton(self.sidebar_frame, text="🧹  Quản Lý & Đóng App", fg_color="transparent", command=lambda: self.select_frame("apps"), **btn_kwargs)
-        self.btn_tab_apps.grid(row=2, column=0, padx=15, pady=5, sticky="ew")
-        
-        block_kwargs = btn_kwargs.copy()
-        block_kwargs.update({"text_color": "#ff4d4d", "hover_color": "#c82333"})
-        self.btn_tab_block = ctk.CTkButton(self.sidebar_frame, text="🚫  Chặn Ứng Dụng", fg_color="transparent", command=lambda: self.select_frame("block"), **block_kwargs)
-        self.btn_tab_block.grid(row=3, column=0, padx=15, pady=5, sticky="ew")
+        self.btn_tab_home = ctk.CTkButton(self.sidebar_nav, text="⌂  Tổng quan", fg_color="#12334a", command=lambda: self.select_frame("home"), **btn_kwargs)
+        self.btn_tab_home.grid(row=0, column=0, padx=10, pady=(2, 6), sticky="ew")
+        ctk.CTkLabel(self.sidebar_nav, text="QUẢN LÝ", text_color="#858b96", font=ctk.CTkFont(size=10, weight="bold")).grid(row=1, column=0, padx=14, pady=(4, 1), sticky="w")
 
-        workspace_kwargs = btn_kwargs.copy()
-        workspace_kwargs.update({"text_color": "#b366ff", "hover_color": "#59339d"})
-        self.btn_tab_workspace = ctk.CTkButton(self.sidebar_frame, text="🚀  Không Gian Làm Việc", fg_color="transparent", command=lambda: self.select_frame("workspace"), **workspace_kwargs)
-        self.btn_tab_workspace.grid(row=4, column=0, padx=15, pady=5, sticky="ew")
+        self.btn_tab_timer = ctk.CTkButton(self.sidebar_nav, text="⏱  Hẹn giờ hệ thống", fg_color="transparent", command=lambda: self.select_frame("timer"), **btn_kwargs)
+        self.btn_tab_timer.grid(row=2, column=0, padx=10, pady=3, sticky="ew")
+        self.btn_tab_apps = ctk.CTkButton(self.sidebar_nav, text="🧹  Ứng dụng đang chạy", fg_color="transparent", command=lambda: self.select_frame("apps"), **btn_kwargs)
+        self.btn_tab_apps.grid(row=3, column=0, padx=10, pady=3, sticky="ew")
+        self.btn_tab_block = ctk.CTkButton(self.sidebar_nav, text="🚫  Chặn ứng dụng", fg_color="transparent", command=lambda: self.select_frame("block"), **btn_kwargs)
+        self.btn_tab_block.grid(row=4, column=0, padx=10, pady=3, sticky="ew")
+        self.btn_tab_workspace = ctk.CTkButton(self.sidebar_nav, text="🚀  Không gian làm việc", fg_color="transparent", command=lambda: self.select_frame("workspace"), **btn_kwargs)
+        self.btn_tab_workspace.grid(row=5, column=0, padx=10, pady=3, sticky="ew")
 
-        vip_kwargs = btn_kwargs.copy()
-        vip_kwargs.update({"fg_color": "#ffcc00", "hover_color": "#e6b800", "text_color": "#1a1a1a"})
-        self.btn_tab_vip = ctk.CTkButton(self.sidebar_frame, text="👑  Tính Năng VIP PRO", command=lambda: self.select_frame("vip"), **vip_kwargs)
-        self.btn_tab_vip.grid(row=5, column=0, padx=15, pady=15, sticky="ew")
+        ctk.CTkLabel(self.sidebar_nav, text="THEO DÕI & TIỆN ÍCH", text_color="#858b96", font=ctk.CTkFont(size=10, weight="bold")).grid(row=6, column=0, padx=14, pady=(9, 1), sticky="w")
+        self.btn_tab_monitor = ctk.CTkButton(self.sidebar_nav, text="📊  Giám sát máy tính", fg_color="transparent", command=lambda: self.select_frame("monitor"), **btn_kwargs)
+        self.btn_tab_monitor.grid(row=7, column=0, padx=10, pady=3, sticky="ew")
+        self.btn_tab_vip = ctk.CTkButton(self.sidebar_nav, text="🧰  Tiện ích nâng cao", fg_color="transparent", command=lambda: self.select_frame("vip"), **btn_kwargs)
+        self.btn_tab_vip.grid(row=8, column=0, padx=10, pady=3, sticky="ew")
 
-        self.btn_tab_monitor = ctk.CTkButton(self.sidebar_frame, text="📊  Giám Sát Hệ Thống", fg_color="transparent", command=lambda: self.select_frame("monitor"), **btn_kwargs)
-        self.btn_tab_monitor.grid(row=6, column=0, padx=15, pady=5, sticky="ew")
-        
-        self.btn_tab_system = ctk.CTkButton(self.sidebar_frame, text="🛠️  Công Cụ & Cài Đặt", fg_color="transparent", command=lambda: self.select_frame("system"), **btn_kwargs)
-        self.btn_tab_system.grid(row=7, column=0, padx=15, pady=5, sticky="ew")
+        ctk.CTkLabel(self.sidebar_nav, text="WINDOWS", text_color="#858b96", font=ctk.CTkFont(size=10, weight="bold")).grid(row=9, column=0, padx=14, pady=(9, 1), sticky="w")
+        self.btn_tab_system = ctk.CTkButton(self.sidebar_nav, text="🛠  Công cụ & cài đặt", fg_color="transparent", command=lambda: self.select_frame("system"), **btn_kwargs)
+        self.btn_tab_system.grid(row=10, column=0, padx=10, pady=3, sticky="ew")
+        self.btn_tab_maintenance = ctk.CTkButton(self.sidebar_nav, text="🛡  Kiểm tra & bảo trì", fg_color="transparent", command=lambda: self.select_frame("maintenance"), **btn_kwargs)
+        self.btn_tab_maintenance.grid(row=11, column=0, padx=10, pady=3, sticky="ew")
 
-        maintenance_kwargs = btn_kwargs.copy()
-        maintenance_kwargs.update({"text_color": "#ff8c00", "hover_color": "#e06b12"})
-        self.btn_tab_maintenance = ctk.CTkButton(self.sidebar_frame, text="🛡️  Chẩn Đoán & Bảo Trì", fg_color="transparent", command=lambda: self.select_frame("maintenance"), **maintenance_kwargs)
-        self.btn_tab_maintenance.grid(row=8, column=0, padx=15, pady=5, sticky="ew")
-
-        self.appearance_mode_menu = ctk.CTkOptionMenu(self.sidebar_frame, values=["Dark", "Light"], command=self.change_appearance_mode, fg_color="#2b2b2b", button_color="#3c3c3c")
-        self.appearance_mode_menu.grid(row=10, column=0, padx=20, pady=20, sticky="ew")
+        self.sidebar_footer = ctk.CTkFrame(self.sidebar_frame, fg_color="transparent")
+        self.sidebar_footer.grid(row=2, column=0, padx=12, pady=(0, 8), sticky="ew")
+        self.sidebar_footer.grid_columnconfigure(0, weight=1)
+        self.btn_hide_tray = ctk.CTkButton(self.sidebar_footer, text="Thu nhỏ xuống khay hệ thống", height=32, fg_color="#262b33", hover_color="#363e4a", command=self.hide_window)
+        self.btn_hide_tray.grid(row=0, column=0, sticky="ew", pady=(0, 5))
+        self.appearance_mode_menu = ctk.CTkOptionMenu(self.sidebar_footer, values=["Tối", "Sáng"], command=self.change_appearance_mode, fg_color="#2b2b2b", button_color="#3c3c3c")
+        self.appearance_mode_menu.set("Tối")
+        self.appearance_mode_menu.grid(row=1, column=0, sticky="ew", pady=(0, 5))
+        self.credit_label = ctk.CTkLabel(self.sidebar_footer, text="Tác giả: HaiDuong.hackato\nHỗ trợ phát triển: ChatGPT", text_color="#858b96", font=ctk.CTkFont(size=10), justify="left")
+        self.credit_label.grid(row=2, column=0, sticky="w")
 
         self.lock_frame = ctk.CTkFrame(self, fg_color="transparent")
         self.setup_lock_frame()
+        self.home_frame = ctk.CTkScrollableFrame(self, fg_color="transparent")
+        self.setup_home_frame()
         self.timer_frame = ctk.CTkScrollableFrame(self, fg_color="transparent")
         self.setup_timer_frame()
         self.apps_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -275,6 +281,7 @@ class ModernPowerApp(ctk.CTk):
 
     def show_lock_screen(self):
         self.sidebar_frame.grid_remove()
+        self.home_frame.grid_remove()
         self.timer_frame.grid_remove()
         self.apps_frame.grid_remove()
         self.block_frame.grid_remove()
@@ -376,7 +383,7 @@ class ModernPowerApp(ctk.CTk):
     def unlock_app(self):
         self.lock_frame.grid_forget()
         self.sidebar_frame.grid(row=0, column=0, sticky="nsew")
-        self.select_frame("timer")
+        self.select_frame("home")
         self.toggle_topmost() 
 
     def prompt_old_password(self, callback_success=None):
@@ -542,6 +549,35 @@ class ModernPowerApp(ctk.CTk):
         draw.rectangle((16, 16, 48, 48), fill=(40, 167, 69))
         return image
 
+    def on_close_requested(self):
+        result = messagebox.askyesnocancel(
+            "Đóng PC MASTER",
+            "Bạn muốn thoát hẳn ứng dụng không?\n\n"
+            "Chọn Có để thoát hoàn toàn.\n"
+            "Chọn Không để thu nhỏ xuống khay hệ thống.\n"
+            "Chọn Hủy để quay lại ứng dụng.",
+            parent=self
+        )
+        if result is True:
+            self.quit_app()
+        elif result is False:
+            self.hide_window()
+
+    def quit_app(self):
+        try:
+            self.save_state()
+        except Exception:
+            pass
+        icon = getattr(self, "tray_icon", None)
+        if icon:
+            try:
+                icon.stop()
+            except Exception:
+                pass
+        self.quit()
+        self.destroy()
+        os._exit(0)
+
     def hide_window(self):
         self.withdraw()
         try: image = Image.open("icon.ico")
@@ -560,10 +596,7 @@ class ModernPowerApp(ctk.CTk):
         self.show_lock_screen() 
 
     def quit_window_action(self, icon, item):
-        self.save_state() 
-        icon.stop()
-        self.quit()
-        os._exit(0) 
+        self.quit_app()
 
     # ==================== TRANG VIP PRO (ĐÃ SỬA ĐỔI) ====================
     def setup_vip_frame(self):
@@ -677,6 +710,38 @@ class ModernPowerApp(ctk.CTk):
         except: pass
 
     # ==================== TRANG HẸN GIỜ HỆ THỐNG ====================
+    def setup_home_frame(self):
+        ctk.CTkLabel(self.home_frame, text="Tổng quan", font=ctk.CTkFont(size=28, weight="bold")).pack(anchor="w", padx=24, pady=(24, 4))
+        ctk.CTkLabel(self.home_frame, text="Các công cụ thường dùng và trạng thái máy tính ở một nơi.", text_color="#9aa3ad", font=ctk.CTkFont(size=14)).pack(anchor="w", padx=24, pady=(0, 14))
+
+        status_card = ctk.CTkFrame(self.home_frame, corner_radius=14, fg_color=("#e8f3fb", "#172635"), border_width=1, border_color="#245171")
+        status_card.pack(fill="x", padx=24, pady=(0, 16))
+        ctk.CTkLabel(status_card, text="Tình trạng hiện tại", font=ctk.CTkFont(size=15, weight="bold")).pack(anchor="w", padx=16, pady=(12, 2))
+        self.lbl_home_status = ctk.CTkLabel(status_card, text="Đang đọc thông tin hệ thống…", text_color="#aab8c5", font=ctk.CTkFont(size=13))
+        self.lbl_home_status.pack(anchor="w", padx=16, pady=(0, 12))
+
+        ctk.CTkLabel(self.home_frame, text="Lối tắt", font=ctk.CTkFont(size=18, weight="bold")).pack(anchor="w", padx=24, pady=(2, 8))
+        shortcut_grid = ctk.CTkFrame(self.home_frame, fg_color="transparent")
+        shortcut_grid.pack(fill="x", padx=18)
+        shortcut_grid.grid_columnconfigure((0, 1), weight=1)
+        shortcuts = [
+            ("Hẹn giờ hệ thống", "Lên lịch tắt máy, khởi động lại hoặc ngủ đông.", "timer", "#1683b8"),
+            ("Ứng dụng đang chạy", "Xem mức sử dụng và đóng hoặc đặt lịch đóng app.", "apps", "#1683b8"),
+            ("Không gian làm việc", "Mở nhóm ứng dụng và áp dụng thiết lập quen dùng.", "workspace", "#6f42c1"),
+            ("Giám sát máy tính", "Theo dõi CPU, RAM, pin, mạng và ổ đĩa.", "monitor", "#1683b8"),
+        ]
+        for index, (title, description, target, color) in enumerate(shortcuts):
+            card = ctk.CTkFrame(shortcut_grid, corner_radius=12, fg_color=("#f1f3f5", "#1d2228"))
+            card.grid(row=index // 2, column=index % 2, padx=6, pady=6, sticky="nsew")
+            ctk.CTkLabel(card, text=title, font=ctk.CTkFont(size=15, weight="bold")).pack(anchor="w", padx=14, pady=(12, 3))
+            ctk.CTkLabel(card, text=description, justify="left", wraplength=310, text_color="#aab0b8").pack(anchor="w", padx=14, pady=(0, 8))
+            ctk.CTkButton(card, text="Mở công cụ", height=32, fg_color=color, command=lambda name=target: self.select_frame(name)).pack(anchor="w", padx=14, pady=(0, 12))
+
+        note_card = ctk.CTkFrame(self.home_frame, corner_radius=12, fg_color=("#f6f4e8", "#29271d"))
+        note_card.pack(fill="x", padx=24, pady=(14, 18))
+        ctk.CTkLabel(note_card, text="Lưu ý", font=ctk.CTkFont(size=14, weight="bold"), text_color="#e6b94f").pack(anchor="w", padx=15, pady=(10, 2))
+        ctk.CTkLabel(note_card, text="Một số thao tác Windows cần quyền quản trị. Hãy lưu công việc trước khi dùng hẹn giờ tắt máy hoặc công cụ bảo trì.", justify="left", wraplength=700, text_color="#c3c0b3").pack(anchor="w", padx=15, pady=(0, 12))
+
     def setup_timer_frame(self):
         ctk.CTkLabel(self.timer_frame, text="⏱️ Hẹn Giờ Hệ Thống", font=ctk.CTkFont(size=24, weight="bold")).pack(pady=(15, 10), anchor="w", padx=20)
         
@@ -1672,6 +1737,11 @@ class ModernPowerApp(ctk.CTk):
     def update_hardware_monitor(self):
         cpu = psutil.cpu_percent()
         ram = psutil.virtual_memory()
+        if hasattr(self, "lbl_home_status"):
+            try:
+                self.lbl_home_status.configure(text=f"CPU {cpu:.0f}%  ·  RAM {ram.percent:.0f}%  ·  {len(psutil.pids())} tiến trình")
+            except Exception:
+                pass
         
         if hasattr(self, 'lbl_cpu'):
             self.lbl_cpu.configure(text=f"CPU Usage: {cpu}%")
@@ -1732,6 +1802,7 @@ class ModernPowerApp(ctk.CTk):
         self.after(1000, self.update_hardware_monitor)
 
     def select_frame(self, frame_name):
+        self.home_frame.grid_forget()
         self.timer_frame.grid_forget()
         self.apps_frame.grid_forget()
         self.block_frame.grid_forget()
@@ -1740,26 +1811,36 @@ class ModernPowerApp(ctk.CTk):
         self.monitor_frame.grid_forget()
         self.system_frame.grid_forget()
         self.maintenance_frame.grid_forget()
-        
-        if frame_name == "timer": self.timer_frame.grid(row=0, column=1, sticky="nsew")
+
+        if frame_name == "home":
+            self.home_frame.grid(row=0, column=1, sticky="nsew")
+        elif frame_name == "timer":
+            self.timer_frame.grid(row=0, column=1, sticky="nsew")
         elif frame_name == "apps":
             self.apps_frame.grid(row=0, column=1, sticky="nsew")
             self.load_running_apps()
-        elif frame_name == "block": self.block_frame.grid(row=0, column=1, sticky="nsew")
-        elif frame_name == "workspace": self.workspace_frame.grid(row=0, column=1, sticky="nsew")
-        elif frame_name == "vip": self.vip_frame.grid(row=0, column=1, sticky="nsew")
-        elif frame_name == "monitor": self.monitor_frame.grid(row=0, column=1, sticky="nsew")
-        elif frame_name == "system": 
+        elif frame_name == "block":
+            self.block_frame.grid(row=0, column=1, sticky="nsew")
+        elif frame_name == "workspace":
+            self.workspace_frame.grid(row=0, column=1, sticky="nsew")
+        elif frame_name == "vip":
+            self.vip_frame.grid(row=0, column=1, sticky="nsew")
+        elif frame_name == "monitor":
+            self.monitor_frame.grid(row=0, column=1, sticky="nsew")
+        elif frame_name == "system":
             self.system_frame.grid(row=0, column=1, sticky="nsew")
-            self.load_startup_apps() 
-        elif frame_name == "maintenance": self.maintenance_frame.grid(row=0, column=1, sticky="nsew")
+            self.load_startup_apps()
+        elif frame_name == "maintenance":
+            self.maintenance_frame.grid(row=0, column=1, sticky="nsew")
 
     def toggle_topmost(self): 
         val = self.switch_topmost.get()
         is_top = (str(val) == "1" or val is True or val == 1)
         self.attributes("-topmost", is_top)
 
-    def change_appearance_mode(self, new_appearance_mode: str): ctk.set_appearance_mode(new_appearance_mode)
+    def change_appearance_mode(self, new_appearance_mode: str):
+        mode = {"Tối": "Dark", "Sáng": "Light"}.get(new_appearance_mode, new_appearance_mode)
+        ctk.set_appearance_mode(mode)
 
 if __name__ == "__main__":
     app = ModernPowerApp()
