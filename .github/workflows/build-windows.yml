@@ -1,0 +1,71 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Nhãn phát hành, ví dụ v1.0.0. Để trống chỉ tạo gói tải trong Actions."
+        required: false
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and package
+    runs-on: windows-latest
+    steps:
+      - name: Lấy mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-build.txt
+
+      - name: Cài thư viện và công cụ đóng gói
+        run: py -m pip install -r requirements-build.txt
+
+      - name: Đóng gói ứng dụng Windows
+        run: >-
+          py -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name PC-MASTER
+          --collect-all customtkinter
+          --collect-all pystray
+          --collect-all screen_brightness_control
+          --collect-all pyttsx3
+          --collect-all BlurWindow
+          --collect-all pycaw
+          --collect-all comtypes
+          Duong.py
+
+      - name: Tạo mã kiểm tra SHA-256
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 -Path "dist/PC-MASTER.exe").Hash.ToLowerInvariant()
+          "$hash  PC-MASTER.exe" | Out-File -FilePath "dist/SHA256SUMS.txt" -Encoding ascii
+
+      - name: Đính kèm gói build
+        uses: actions/upload-artifact@v4
+        with:
+          name: PC-MASTER-Windows
+          path: |
+            dist/PC-MASTER.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Tạo GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+        shell: pwsh
+        run: |
+          gh release create "$env:RELEASE_TAG" "dist/PC-MASTER.exe" "dist/SHA256SUMS.txt" --target "$env:GITHUB_SHA" --title "$env:RELEASE_TAG" --generate-notes
