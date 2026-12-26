@@ -14,7 +14,6 @@ DefaultGroupName=PC MASTER
 UninstallDisplayIcon={app}\PC-MASTER.exe
 OutputDir=..\dist
 OutputBaseFilename=PC-MASTER-Setup
-SetupIconFile=
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
 WizardStyle=modern
