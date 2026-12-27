@@ -65,3 +65,43 @@ py .\Duong.py
 Mỗi lần cập nhật nhánh `main`, GitHub Actions tự đóng gói ứng dụng Windows thành EXE chạy trực tiếp và Setup.exe, tính SHA-256, rồi đính kèm các tệp vào GitHub Release. Mã nguồn và hướng dẫn cũng được lưu trong repository.
 
 Để tạo bản phát hành có nhãn riêng, mở **Actions → Build Windows EXE → Run workflow**, nhập nhãn như `v1.0.0` rồi chạy. Người dùng tải bản mới từ Releases; ứng dụng hiện chưa tự cập nhật bên trong app.
+
+
+## Quy tắc đặt tên và commit
+
+Những điểm bên dưới ghi nhận cấu trúc hiện có và đề xuất cách thống nhất cho thay đổi mới; không yêu cầu đổi tên tệp hoặc sửa commit cũ.
+
+### Đặt tên
+
+- Giữ tên điểm vào `Duong.py` và tệp cài đặt `installer/PC-MASTER.iss`; các tập tin Python mới ưu tiên `snake_case.py`, hàm/biến `snake_case`, lớp `PascalCase` theo ngữ cảnh.
+- Với tệp/thư mục mới, ưu tiên tên mô tả rõ, chữ thường và gạch ngang khi phù hợp với loại dự án; không áp dụng máy móc cho tên framework, file Python hoặc những tên đã có. Đường dẫn phân biệt chữ hoa/thường; khi đổi tên cần sửa mọi tham chiếu.
+- Nhánh mới có thể đặt theo mục đích như `feat/mo-ta-ngan` hoặc `fix/mo-ta-ngan`; giữ nguyên nhánh mặc định hiện tại.
+
+### Commit
+
+Lịch sử gần đây có thông điệp tiếng Việt và tiếng Anh mô tả trực tiếp. Với commit mới, viết câu ngắn bắt đầu bằng động từ và nêu thay đổi, ví dụ `Sửa hiển thị nút cài đặt` hoặc `Update installer guide`.
+
+- Chỉ đưa một nhóm thay đổi liên quan vào mỗi commit; kiểm tra `git status`, `git diff`, phần đã chọn bằng `git diff --cached` và chạy kiểm tra phù hợp trước khi commit.
+- Không commit mật khẩu, token, `.env` thật, dữ liệu riêng tư hoặc file sinh không cần thiết. Khi dùng mã/tài nguyên bên ngoài, kiểm tra giấy phép, giữ thông báo bản quyền và ghi nguồn theo yêu cầu.
+- Nếu có đồng tác giả thật sự, chỉ thêm `Co-authored-by: Tên <email>` khi thông tin chính xác và được đồng ý; không sửa tác giả hay viết lại lịch sử đã chia sẻ.
+- Trên GitHub dùng **Commit changes…**; trên máy có thể chọn tệp bằng `git add <đường-dẫn>`, xem `git diff --cached`, rồi dùng `git commit -m "Mô tả thay đổi"`. Đẩy lên nhánh đã chọn và tạo pull request khi cần xem lại.
+
+
+## Naming and commit conventions
+
+These notes describe the current structure and suggest a consistent approach for new changes; existing file names and history are not automatically renamed or rewritten.
+
+### Naming
+
+- Keep the `Duong.py` entry point and `installer/PC-MASTER.iss` paths. For new Python modules/functions use `snake_case`, and `PascalCase` for classes.
+- Prefer descriptive names for new files and folders; use lowercase kebab-case where appropriate, without overriding framework conventions or existing Python/module names. Paths are case-sensitive; update references if a rename is necessary.
+- New branch names may describe their purpose, e.g. `feat/short-description` or `fix/short-description`; keep the existing default branch.
+
+### Commits
+
+The history contains direct Vietnamese and English descriptions. Use a short action-oriented subject for new commits, such as `Sửa hiển thị nút cài đặt` or `Update installer guide`.
+
+- Keep each commit focused; inspect `git status`, `git diff`, and `git diff --cached`, then run the checks relevant to the change.
+- Never commit secrets, real `.env` files, private data, or unnecessary generated files. Check third-party licenses and retain required notices and attribution.
+- Add a `Co-authored-by: Name <email>` trailer only for a real consenting co-author; do not rewrite shared history. On GitHub use **Commit changes…**, or stage specific files and use `git commit -m "Describe the change"`.
+
