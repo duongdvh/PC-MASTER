@@ -1,4 +1,22 @@
+<p align="right"><a href="./README.md"><img src="https://img.shields.io/badge/VN-Ti%E1%BA%BFng%20Vi%E1%BB%87t-138c78?style=for-the-badge" alt="Tiếng Việt"></a> <a href="./README.en.md"><img src="https://img.shields.io/badge/EN-English-355d91?style=for-the-badge" alt="English"></a></p>
+
 # PC MASTER
+<p align="center"><strong>Ứng dụng Windows hỗ trợ quản lý phần mềm, hẹn giờ và theo dõi PC.</strong></p>
+
+<p align="center">[Mở ứng dụng / Bản phát hành](https://github.com/duongdvh/PC-MASTER/releases/latest) · [GitHub](https://github.com/duongdvh/PC-MASTER)</p>
+
+<p align="center"><img src="docs/images/overview.svg" alt="PC MASTER" width="880"></p>
+
+<p align="center"><sub>Minh họa tính năng, không phải ảnh chụp ứng dụng.</sub></p>
+
+| Điểm nổi bật | Nội dung |
+|---|---|
+| 01 | Quản lý ứng dụng |
+| 02 | Hẹn giờ tác vụ |
+| 03 | Bản cài đặt Windows |
+
+---
+
 
 PC MASTER là ứng dụng Windows tập hợp các công cụ quản lý ứng dụng, hẹn giờ hệ thống, theo dõi máy tính và bảo trì trong một giao diện tiếng Việt.
 
