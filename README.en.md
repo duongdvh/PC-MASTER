@@ -1,79 +1,98 @@
-<p align="right"><a href="./README.md"><img src="https://img.shields.io/badge/VN-Ti%E1%BA%BFng%20Vi%E1%BB%87t-138c78?style=for-the-badge" alt="Tiếng Việt"></a> <a href="./README.en.md"><img src="https://img.shields.io/badge/EN-English-355d91?style=for-the-badge" alt="English"></a></p>
+<div align="right">
+  <a href="README.md"><img src="https://img.shields.io/badge/Tiếng_Việt-red" alt="Tiếng Việt"></a>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/English-blue" alt="English"></a>
+</div>
 
 # PC MASTER
-<p align="center"><strong>Windows suite for application management, scheduling and PC monitoring.</strong></p>
 
-<p align="center">[Website / Release](https://github.com/duongdvh/PC-MASTER/releases/latest) · [GitHub](https://github.com/duongdvh/PC-MASTER)</p>
-
-<p align="center"><img src="docs/images/overview.svg" alt="PC MASTER" width="880"></p>
-
-<p align="center"><sub>Concept illustration, not an app screenshot.</sub></p>
-
-| Highlights | Details |
-|---|---|
-| 01 | App management |
-| 02 | Task scheduling |
-| 03 | Windows installer |
-
----
+Windows application management, scheduling and PC monitoring suite.
 
 
-Windows suite for application management, scheduling and PC monitoring.
+## Demo
 
-## Features
+<p align="center"><img src="docs/images/overview.svg" width="880" alt="PC MASTER"></p>
 
-- App management
-- Task scheduling
-- Windows installer
+Concept illustration, not a screenshot.
 
-## Getting started
+[Open demo / view releases](https://github.com/duongdvh/PC-MASTER/releases)
 
-Visit [the release page](https://github.com/duongdvh/PC-MASTER/releases/latest) to get the Windows installer.
+## Table of contents
 
-See [the detailed documentation](README.md) for complete setup, safety and configuration notes.
+- [Introduction](#introduction)
+- [Features](#features)
+- [Technology](#technology)
+- [System requirements and installation](#system-requirements-and-installation)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Directory structure](#directory-structure)
+- [Testing](#testing)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [FAQ](#faq)
+- [License and contact](#license-and-contact)
 
+## Introduction
 
----
-
-## Windows installation
-
-The easiest option is to download a release:
-
-1. Open the [latest release](https://github.com/duongdvh/PC-MASTER/releases/latest).
-2. Under **Assets**, download `PC-MASTER-Setup.exe` and run the installer.
-3. Optionally use the standalone `PC-MASTER.exe` instead of installing.
-
-The application is currently unsigned, so Windows SmartScreen may display a warning. Only download from the official release page; do not disable Windows security to run an untrusted copy.
+For Windows users managing applications and system tasks from one interface.
 
 ## Features
 
-- **System scheduling:** shutdown, restart, hibernate, turn off the display or disconnect networking, with warnings and cancellation options.
-- **Application management:** inspect processes, memory use and runtime; close apps or schedule closing.
-- **App blocking and workspaces:** manage app restrictions and groups of work applications.
-- **PC monitoring:** CPU, RAM, battery, network and disk activity.
-- **Windows utilities:** startup programs, temporary file cleanup and built-in maintenance shortcuts.
+- Schedule shutdown, restart, hibernate, display/network actions with warnings/cancel.
+- Inspect processes, close apps, workspace groups and app restrictions.
+- CPU, RAM, battery, network, disk, startup and maintenance shortcuts.
 
-Some operations need Windows administrator permissions. Save your work before scheduling shutdown or maintenance.
+## Technology
 
-## Run from source
+Python, CustomTkinter, psutil, PyInstaller, Inno Setup.
 
-Requires Python 3.10 or newer. In PowerShell:
+## System requirements and installation
+
+Windows, Python 3.10+ for source. Download Setup or EXE from Releases when available; unsigned app, use official repo only. PowerShell:
 
 ```powershell
 git clone https://github.com/duongdvh/PC-MASTER.git
 cd PC-MASTER
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-py -m pip install --upgrade pip
-py -m pip install -r requirements.txt
-py .\Duong.py
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe .\Duong.py
 ```
 
-## Uninstall and exit
+## Usage
 
-Remove the installed application from Windows **Settings → Apps** or **Control Panel → Programs and Features**. The uninstaller may offer to delete configuration and logs in `%APPDATA%\PCMaster`; keep these if planning to reinstall. The portable EXE can simply be removed after closing it. Closing the window may offer to exit fully or minimize to the system tray.
+Choose a feature in the UI. Save work before shutdown or closing apps. Some actions require admin privileges. Closing the window may offer exit or tray minimization.
 
-## Releases
+## Configuration
 
-GitHub Actions packages the Windows executable and installer, generates SHA-256 checksums and attaches files to Releases. Updates are not automatically installed inside the application.
+Configuration/logs under `%APPDATA%\PCMaster`; uninstall may offer keep/delete. No in-app automatic update; use Releases.
 
+## Directory structure
+
+- `Duong.py`
+- `requirements.txt`
+- `requirements-build.txt`
+- `installer/`
+- `.github/workflows/build-windows.yml`
+
+## Testing
+
+Open the UI on desktop and mobile, exercise the primary flow, inspect console and asset paths.
+
+## Roadmap
+
+[CẦN BỔ SUNG] — official roadmap not confirmed.
+
+## Contributing
+
+Dedicated `CONTRIBUTING.md`: [CẦN BỔ SUNG]. Open an issue or PR, keep the scope focused, verify changes and do not commit tokens or private data.
+
+## FAQ
+
+**Uninstall?** Windows Settings → Apps; for portable EXE, exit then delete it. Do not disable Windows Security for untrusted builds.
+
+## License and contact
+
+See the terms and scope in the [existing LICENSE](LICENSE). This documentation does not modify licensing or asset rights.
+
+Repository owner / contact: [@duongdvh](https://github.com/duongdvh). Report issues via [Issues](https://github.com/duongdvh/PC-MASTER/issues).
+
+**Detailed documentation before standardization:** [README.en.md](https://github.com/duongdvh/PC-MASTER/blob/7214540b9a76d4afb42192cd8e4dad21d3791e7d/README.en.md). Retained for advanced instructions and prior conventions; recheck against current source.
